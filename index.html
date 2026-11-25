@@ -764,31 +764,68 @@
       z-index: 16;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.3s ease;
+      transition: opacity 0.35s ease;
       --sx: 50%;
       --sy: 50%;
+      --spot-core: 72px;
+      --spot-mid: 108px;
+      --spot-edge: 150px;
+      --spot-rim: 0.2;
+      --spot-dark: 0.96;
       background:
         radial-gradient(
           circle at var(--sx) var(--sy),
-          transparent 0 90px,
-          rgba(251, 191, 36, 0.22) 120px,
-          rgba(0, 0, 0, 0.58) 230px,
-          rgba(0, 0, 0, 0.78) 100%
+          transparent 0 var(--spot-core),
+          rgba(251, 191, 36, var(--spot-rim)) calc(var(--spot-core) + 14px),
+          rgba(0, 0, 0, 0.75) var(--spot-mid),
+          rgba(0, 0, 0, var(--spot-dark)) var(--spot-edge),
+          rgba(0, 0, 0, var(--spot-dark)) 100%
         );
     }
     body.spotlight-on #attentionSpotlight { opacity: 1; }
     body.theme-daylight.spotlight-on #attentionSpotlight {
+      --spot-rim: 0.16;
+      --spot-dark: 0.95;
       background:
         radial-gradient(
           circle at var(--sx) var(--sy),
-          transparent 0 90px,
-          rgba(180, 83, 9, 0.18) 120px,
-          rgba(28, 25, 23, 0.48) 230px,
-          rgba(28, 25, 23, 0.7) 100%
+          transparent 0 var(--spot-core),
+          rgba(180, 83, 9, var(--spot-rim)) calc(var(--spot-core) + 14px),
+          rgba(12, 10, 9, 0.72) var(--spot-mid),
+          rgba(12, 10, 9, var(--spot-dark)) var(--spot-edge),
+          rgba(12, 10, 9, var(--spot-dark)) 100%
         );
     }
     body.theme-chroma #attentionSpotlight,
     body.theme-transparent #attentionSpotlight { display: none; }
+    #breathVignette {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      --breath-dark: 0.42;
+      background: radial-gradient(circle at 50% 46%, transparent 34%, rgba(0, 0, 0, var(--breath-dark)) 100%);
+      transition: opacity 0.45s ease;
+    }
+    body.breath-on #breathVignette { opacity: 1; }
+    body.theme-chroma #breathVignette,
+    body.theme-transparent #breathVignette { display: none; }
+    #stageContainer {
+      --breath-scale: 1;
+      --breath-bright: 1;
+      transform: scale(var(--breath-scale));
+      filter: brightness(var(--breath-bright));
+      transform-origin: center 28%;
+      transition-property: padding, margin, width, max-width, color, background-color, border-color, opacity;
+    }
+    #breathSlider {
+      width: 5.5rem;
+      height: 0.28rem;
+      accent-color: #fbbf24;
+      cursor: pointer;
+      vertical-align: middle;
+    }
     .title-swoop {
       display: block;
       width: min(28rem, 80vw);
@@ -921,6 +958,7 @@
 
   <!-- Dynamic Camera Vignette -->
   <div id="vignetteOverlay" class="fixed inset-0 z-[5] pointer-events-none"></div>
+  <div id="breathVignette" aria-hidden="true"></div>
 
   <!-- Full-Screen Red Alert Overlay -->
   <div id="alertOverlay" class="fixed inset-0 z-20 pointer-events-none opacity-0" style="background: radial-gradient(circle at center, rgba(153, 27, 27, 0.15) 20%, rgba(220, 38, 38, 0.78) 100%);"></div>
@@ -951,6 +989,9 @@
         </button>
         <button id="spotlightBtn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-white/15 hover:bg-white/10 transition cursor-pointer" title="Spotlight. Press the minus / dash key (-). Starts in the center, then follows the mouse." aria-pressed="false">
           Light: Off
+        </button>
+        <button id="breathBtn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-white/15 hover:bg-white/10 transition cursor-pointer" title="Breathing rhythm (5). Further presses step it up, from deep and slow to a shudder. Shift+5 eases it down. Hold 5 to ramp. Shift+K is a quiet breath sound, off until you turn it on." aria-pressed="false">
+          Breath: Off
         </button>
 
         <button id="particlesBtn" class="chrome-extra px-2.5 py-1.5 text-xs font-medium rounded-lg border border-white/15 hover:bg-white/10 transition cursor-pointer" title="Cycle ambient particles (Spores, Dust, Bubbles, Off)">
@@ -1177,6 +1218,15 @@
         <button data-action="spotlight" id="spotlightHudBtn" class="chrome-extra hud-btn px-2 py-1 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 transition cursor-pointer" title="Spotlight (minus key)">
           <span class="font-mono-hud text-amber-300 mr-1">-</span>Light
         </button>
+        <button data-action="breath" id="breathHudBtn" class="chrome-extra hud-btn px-2 py-1 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/15 border border-white/10 transition cursor-pointer" title="Breathing (5). Press again to step it up. Shift+5 eases it down. Hold 5 to ramp." aria-pressed="false">
+          <span class="font-mono-hud text-zinc-300 mr-1">5</span>Breath
+        </button>
+        <label class="chrome-extra flex items-center gap-1 text-[11px] text-zinc-400" title="Breathing intensity, from deep and slow to shuddering">
+          <input id="breathSlider" type="range" min="0" max="100" value="0" step="1" aria-label="Breathing intensity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Off" />
+        </label>
+        <button type="button" data-action="breath-sound" id="breathSoundBtn" class="chrome-extra hud-btn px-2 py-1 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/15 border border-white/10 transition cursor-pointer" title="Breath sound (Shift+K). Stays off until you turn it on." aria-pressed="false">
+          Air: Off
+        </button>
         <button data-action="reset" class="chrome-extra hud-btn px-2 py-1 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/15 border border-white/10 transition cursor-pointer" title="Reset current target (R) | Shift+R resets all">
           <span class="font-mono-hud text-zinc-400 mr-1">R</span>Reset
         </button>
@@ -1277,6 +1327,8 @@
       <div class="lab-row"><dt>Shift+E</dt><dd>Ember burst</dd></div>
       <div class="lab-row"><dt>J</dt><dd>Tension tremor</dd></div>
       <div class="lab-row"><dt>-</dt><dd>Spotlight</dd></div>
+      <div class="lab-row"><dt>5</dt><dd>Breath, deep to shudder</dd></div>
+      <div class="lab-row"><dt>Shift+K</dt><dd>Breath sound</dd></div>
       <div class="lab-row"><dt>Y</dt><dd>Debris drop</dd></div>
       <div class="lab-row"><dt>Shift+H</dt><dd>Heat haze</dd></div>
       <div class="lab-row"><dt>Hold S</dt><dd>Bigger shake</dd></div>
@@ -1298,6 +1350,9 @@
         <p class="text-xs text-zinc-400">Press Esc or ? to close.</p>
         <button type="button" id="cheatSpotlightBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-amber-400/40 text-amber-200 hover:bg-amber-400/15 transition cursor-pointer" title="Toggle the spotlight (minus / dash key)">
           Spotlight (-)
+        </button>
+        <button type="button" id="cheatBreathBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-white/20 text-zinc-200 hover:bg-white/10 transition cursor-pointer" title="Toggle or step the breathing rhythm (5)">
+          Breath (5)
         </button>
       </div>
     </div>
@@ -1406,6 +1461,10 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       titleCardsAuto: true,
       calmMode: false,
       spotlightOn: false,
+      breathOn: false,
+      breathIntensity: 0,
+      breathSound: false,
+      breathResume: 0.22,
       legendVisible: true,
       camScale: 1,
       camTx: 0,
@@ -1474,6 +1533,8 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         lineTransition: state.lineTransition,
         titleCardsAuto: state.titleCardsAuto,
         calmMode: state.calmMode,
+        breathOn: state.breathOn,
+        breathIntensity: state.breathIntensity,
         legendVisible: state.legendVisible
       };
     }
@@ -2285,6 +2346,8 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         case 'ember': triggerEmberBurst(); break;
         case 'debris': triggerDebrisDrop(); break;
         case 'spotlight': toggleSpotlight(); break;
+        case 'breath': handleBreathTap(1); break;
+        case 'breath-sound': toggleBreathSound(); break;
         case 'calm': toggleCalmMode(); break;
         case 'demo': startLabDemo(); break;
       }
@@ -2534,6 +2597,10 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       { keys: 'Shift+E', action: 'Ember burst' },
       { keys: 'J', action: 'Tension tremor' },
       { keys: '-', action: 'Spotlight (minus key)' },
+      { keys: '5', action: 'Breathing on, or step it up' },
+      { keys: 'Shift+5', action: 'Ease breathing down' },
+      { keys: 'Hold 5', action: 'Ramp breathing intensity' },
+      { keys: 'Shift+K', action: 'Breath sound, off until you turn it on' },
       { keys: 'Y', action: 'Debris drop' },
       { keys: 'Shift+H', action: 'Heat haze' },
       { keys: 'Hold S', action: 'Shake harder the longer you hold' },
@@ -2577,7 +2644,7 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         return;
       }
 
-      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') {
+      if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) {
         return;
       }
 
@@ -2692,7 +2759,8 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         toggleIdleTense();
       } else if (key === 'k') {
         e.preventDefault();
-        toggleKeyClick();
+        if (e.shiftKey) toggleBreathSound();
+        else toggleKeyClick();
       } else if (key === 'c') {
         e.preventDefault();
         toggleSlowDrift();
@@ -2722,6 +2790,9 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       } else if (key === 'y') {
         e.preventDefault();
         handleAction('debris');
+      } else if (e.code === 'Digit5' || e.code === 'Numpad5') {
+        e.preventDefault();
+        if (!e.repeat) beginBreathKey(e.shiftKey ? -1 : 1);
       } else if (e.key === '0') {
         e.preventDefault();
         handleAction('calm');
@@ -2733,6 +2804,7 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
 
     document.addEventListener('keyup', (e) => {
       if (e.key.toLowerCase() === 's') endShakeHold();
+      if (e.code === 'Digit5' || e.code === 'Numpad5') endBreathKey();
     });
 
     // Preserve text selection when clicking HUD buttons
@@ -3409,6 +3481,9 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         applyLineTransition(saved.lineTransition || 'none', false);
         applyTitleCardsAuto(saved.titleCardsAuto !== false, false);
         if (typeof saved.legendVisible === 'boolean') setLegendVisible(saved.legendVisible, false);
+        if (saved.breathOn && typeof saved.breathIntensity === 'number') {
+          setBreath(true, saved.breathIntensity, false);
+        }
         if (saved.hudCollapsed) {
           state.hudCollapsed = true;
           document.body.classList.add('hud-collapsed');
@@ -3845,10 +3920,7 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       }
       spot.x += (spot.tx - spot.x) * 0.14;
       spot.y += (spot.ty - spot.y) * 0.14;
-      if (spotlightEl) {
-        spotlightEl.style.setProperty('--sx', spot.x.toFixed(1) + 'px');
-        spotlightEl.style.setProperty('--sy', spot.y.toFixed(1) + 'px');
-      }
+      applySpotlightBeam();
       spotRaf = requestAnimationFrame(pumpSpotlight);
     }
     function startSpotlightLoop() {
@@ -3856,6 +3928,327 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       spotRaf = requestAnimationFrame(pumpSpotlight);
     }
     document.addEventListener('pointermove', pointerToSpotlight, { passive: true });
+
+    const BREATH_STOPS = [
+      { t: 0, name: 'Off' },
+      { t: 0.22, name: 'Deep' },
+      { t: 0.46, name: 'Steady' },
+      { t: 0.70, name: 'Tight' },
+      { t: 0.92, name: 'Shudder' }
+    ];
+    const breathVignetteEl = document.getElementById('breathVignette');
+    const stageContainerEl = document.getElementById('stageContainer');
+    let breathRaf = 0;
+    let breathPhase = 0;
+    let breathValue = 0;
+    let breathHitch = 0;
+    let breathHitchKind = 0;
+    let breathSpotMul = 1;
+    let breathHold = null;
+    let breathAudio = null;
+    let lastBreathName = 'Off';
+
+    function clamp01(n) { return Math.max(0, Math.min(1, n)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function raisedCos(p) { return 0.5 - 0.5 * Math.cos(Math.PI * clamp01(p)); }
+
+    function breathNameFor(intensity, on) {
+      if (!on || intensity <= 0.02) return 'Off';
+      if (intensity < 0.34) return 'Deep';
+      if (intensity < 0.58) return 'Steady';
+      if (intensity < 0.80) return 'Tight';
+      return 'Shudder';
+    }
+    function nextBreathStop(intensity, dir) {
+      if (dir > 0) {
+        if (!state.breathOn || intensity <= 0.02) return BREATH_STOPS[1].t;
+        for (let i = 1; i < BREATH_STOPS.length; i++) {
+          if (intensity < BREATH_STOPS[i].t - 0.04) return BREATH_STOPS[i].t;
+        }
+        return 0;
+      }
+      for (let i = BREATH_STOPS.length - 1; i >= 0; i--) {
+        if (intensity > BREATH_STOPS[i].t + 0.04) return BREATH_STOPS[i].t;
+      }
+      return 0;
+    }
+    function breathParams(intensity, calm) {
+      const t = clamp01(intensity);
+      let period = lerp(7.1, 1.18, Math.pow(t, 0.82));
+      let amp = lerp(0.012, 0.028, t);
+      let brightAmp = lerp(0.035, 0.09, t);
+      let spotAmp = lerp(0.10, 0.24, t);
+      let vigAmp = lerp(0.10, 0.32, t);
+      let shudder = t >= 0.80;
+      if (calm) {
+        period = Math.max(period * 1.4, 5.4);
+        amp *= 0.38;
+        brightAmp *= 0.32;
+        spotAmp *= 0.4;
+        vigAmp *= 0.32;
+        shudder = false;
+      }
+      return { period, amp, brightAmp, spotAmp, vigAmp, shudder };
+    }
+    function breathEnvelope(phase) {
+      if (phase < 0.40) return raisedCos(phase / 0.40);
+      if (phase < 0.48) return 1;
+      return 1 - raisedCos((phase - 0.48) / 0.52);
+    }
+    function syncBreathChrome() {
+      const on = !!state.breathOn && state.breathIntensity > 0.02;
+      const name = breathNameFor(state.breathIntensity, on);
+      document.body.classList.toggle('breath-on', on);
+      const header = document.getElementById('breathBtn');
+      if (header) {
+        header.textContent = on ? ('Breath: ' + name) : 'Breath: Off';
+        header.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      const hud = document.getElementById('breathHudBtn');
+      if (hud) hud.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const slider = document.getElementById('breathSlider');
+      if (slider) {
+        const v = on ? Math.round(state.breathIntensity * 100) : 0;
+        if (String(slider.value) !== String(v)) slider.value = String(v);
+        slider.setAttribute('aria-valuenow', String(v));
+        slider.setAttribute('aria-valuetext', on ? name : 'Off');
+      }
+      const soundBtn = document.getElementById('breathSoundBtn');
+      if (soundBtn) {
+        soundBtn.textContent = state.breathSound ? 'Air: On' : 'Air: Off';
+        soundBtn.setAttribute('aria-pressed', state.breathSound ? 'true' : 'false');
+      }
+    }
+    function setBreathSound(on, announce) {
+      state.breathSound = !!on;
+      if (!state.breathSound) stopBreathAudio(true);
+      else if (state.breathOn) ensureBreathAudio();
+      syncBreathChrome();
+      if (announce) showToast(state.breathSound ? 'BREATH SOUND: ON' : 'BREATH SOUND: OFF');
+    }
+    function toggleBreathSound() { setBreathSound(!state.breathSound, true); }
+
+    function setBreath(on, intensity, announce, fromSlider) {
+      const nextOn = !!on && intensity > 0.02;
+      if (state.breathOn && !nextOn && state.breathIntensity > 0.02) {
+        state.breathResume = state.breathIntensity;
+      }
+      state.breathOn = nextOn;
+      state.breathIntensity = nextOn ? clamp01(intensity) : 0;
+      if (nextOn) state.breathResume = state.breathIntensity;
+      const name = breathNameFor(state.breathIntensity, state.breathOn);
+      syncBreathChrome();
+      if (state.breathOn) startBreathLoop();
+      else {
+        resetBreathVisuals();
+        stopBreathAudio(true);
+      }
+      if (announce && name !== lastBreathName) {
+        showToast(name === 'Off' ? 'BREATH: OFF' : ('BREATH: ' + name.toUpperCase()));
+      }
+      lastBreathName = name;
+      if (!fromSlider) scheduleSave(true);
+    }
+    function stepBreath(dir) {
+      const next = nextBreathStop(state.breathIntensity, dir);
+      setBreath(next > 0, next, true);
+    }
+    function toggleBreath() {
+      if (state.breathOn) setBreath(false, 0, true);
+      else setBreath(true, state.breathResume || BREATH_STOPS[1].t, true);
+    }
+    function handleBreathTap(dir) {
+      if (dir < 0) stepBreath(-1);
+      else if (!state.breathOn) setBreath(true, state.breathResume || BREATH_STOPS[1].t, true);
+      else stepBreath(1);
+    }
+    function beginBreathKey(dir) {
+      if (breathHold) return;
+      const hold = { dir, ramping: false, last: performance.now(), t1: 0 };
+      hold.t1 = setTimeout(() => {
+        hold.ramping = true;
+        hold.last = performance.now();
+        if (!state.breathOn && dir > 0) setBreath(true, 0.12, false);
+      }, 380);
+      breathHold = hold;
+    }
+    function endBreathKey() {
+      if (!breathHold) return;
+      const wasRamp = breathHold.ramping;
+      const dir = breathHold.dir;
+      clearTimeout(breathHold.t1);
+      breathHold = null;
+      if (!wasRamp) handleBreathTap(dir);
+      else {
+        if (state.breathOn) state.breathResume = state.breathIntensity;
+        showToast(state.breathOn ? ('BREATH: ' + breathNameFor(state.breathIntensity, true).toUpperCase()) : 'BREATH: OFF');
+        scheduleSave(true);
+      }
+    }
+    function tickBreathHold(now) {
+      if (!breathHold || !breathHold.ramping) return;
+      const dt = Math.min(0.05, (now - breathHold.last) / 1000);
+      breathHold.last = now;
+      const next = clamp01(state.breathIntensity + breathHold.dir * dt * 0.32);
+      if (next <= 0.02) setBreath(false, 0, false);
+      else setBreath(true, next, false);
+    }
+
+    function resetBreathVisuals() {
+      breathSpotMul = 1;
+      breathValue = 0;
+      breathPhase = 0;
+      breathHitch = 0;
+      if (stageContainerEl) {
+        stageContainerEl.style.setProperty('--breath-scale', '1');
+        stageContainerEl.style.setProperty('--breath-bright', '1');
+      }
+      if (breathVignetteEl) {
+        breathVignetteEl.style.opacity = '0';
+        breathVignetteEl.style.setProperty('--breath-dark', '0.42');
+      }
+    }
+
+    function ensureBreathAudio() {
+      if (!state.breathSound || !state.breathOn) return null;
+      const ctx = getTypistAudioCtx();
+      if (!ctx) return null;
+      if (breathAudio && breathAudio.ctx === ctx) return breathAudio;
+      stopBreathAudio(false);
+      const len = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        last = last * 0.88 + white * 0.12;
+        data[i] = last * 0.9;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 900;
+      filter.Q.value = 0.85;
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 1600;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter);
+      filter.connect(low);
+      low.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      breathAudio = { ctx, src, filter, low, gain };
+      return breathAudio;
+    }
+    function stopBreathAudio(resetNode) {
+      if (!breathAudio) return;
+      try { breathAudio.gain.gain.setValueAtTime(0, breathAudio.ctx.currentTime); } catch (_) {}
+      if (resetNode) {
+        try { breathAudio.src.stop(); } catch (_) {}
+        try { breathAudio.src.disconnect(); breathAudio.gain.disconnect(); } catch (_) {}
+        breathAudio = null;
+      }
+    }
+    function pumpBreathAudio(value, phase, intensity, calm) {
+      if (!state.breathSound || !state.breathOn) {
+        stopBreathAudio(true);
+        return;
+      }
+      const audio = ensureBreathAudio();
+      if (!audio) return;
+      const now = audio.ctx.currentTime;
+      const inhale = phase < 0.48;
+      let vol = inhale ? lerp(0.004, 0.028, value) : lerp(0.003, 0.018, value);
+      vol *= lerp(0.55, 1, intensity);
+      if (calm) vol *= 0.28;
+      if (vol > 0.045) vol = 0.045;
+      audio.gain.gain.setTargetAtTime(vol, now, 0.05);
+      const freq = inhale ? lerp(720, 1280, value) : lerp(520, 880, value);
+      audio.filter.frequency.setTargetAtTime(freq, now, 0.06);
+    }
+
+    function pumpBreath(ts) {
+      breathRaf = 0;
+      if (!state.breathOn) {
+        resetBreathVisuals();
+        return;
+      }
+      const now = ts || performance.now();
+      tickBreathHold(now);
+      if (!pumpBreath._last) pumpBreath._last = now;
+      let dt = Math.min(0.05, (now - pumpBreath._last) / 1000);
+      pumpBreath._last = now;
+      const calm = isCalm();
+      const p = breathParams(state.breathIntensity, calm);
+      if (breathHitch > 0) {
+        breathHitch -= dt;
+        if (breathHitchKind === 1) dt *= 0.12;
+        else if (breathHitchKind === 2) dt *= 1.8;
+      } else if (p.shudder && breathPhase < 0.38 && Math.random() < dt * 1.6) {
+        breathHitch = 0.07 + Math.random() * 0.16;
+        breathHitchKind = Math.random() < 0.55 ? 1 : 2;
+      }
+      let period = p.period;
+      if (p.shudder) period *= 0.86 + Math.sin(now * 0.007) * 0.1 + (Math.random() - 0.5) * 0.08;
+      breathPhase += dt / period;
+      if (breathPhase >= 1) {
+        breathPhase -= 1;
+        if (p.shudder && Math.random() < 0.45) {
+          breathHitch = 0.05 + Math.random() * 0.12;
+          breathHitchKind = 1;
+        }
+      }
+      breathValue = breathEnvelope(breathPhase);
+      if (p.shudder && breathHitch > 0 && breathHitchKind === 1) {
+        breathValue *= 0.72 + Math.random() * 0.12;
+      }
+      const signed = (breathValue - 0.5) * 2;
+      const scale = 1 + p.amp * signed;
+      const bright = 1 + p.brightAmp * signed;
+      breathSpotMul = 1 + p.spotAmp * signed;
+      if (stageContainerEl) {
+        stageContainerEl.style.setProperty('--breath-scale', scale.toFixed(4));
+        stageContainerEl.style.setProperty('--breath-bright', bright.toFixed(4));
+      }
+      if (breathVignetteEl) {
+        const dark = 0.28 + p.vigAmp * (1 - breathValue);
+        breathVignetteEl.style.setProperty('--breath-dark', dark.toFixed(3));
+        breathVignetteEl.style.opacity = '1';
+      }
+      pumpBreathAudio(breathValue, breathPhase, state.breathIntensity, calm);
+      if (state.breathOn) breathRaf = requestAnimationFrame(pumpBreath);
+    }
+    function startBreathLoop() {
+      if (breathRaf) return;
+      pumpBreath._last = 0;
+      breathRaf = requestAnimationFrame(pumpBreath);
+    }
+
+    function applySpotlightBeam() {
+      if (!spotlightEl) return;
+      const calm = isCalm();
+      const now = performance.now();
+      const flicker = (calm || !state.spotlightOn) ? 0 : (
+        Math.sin(now * 0.011) * 0.45 +
+        Math.sin(now * 0.029) * 0.7 +
+        Math.sin(now * 0.067) * 0.25 +
+        (Math.random() - 0.5) * 0.55
+      );
+      const jx = flicker * 0.85;
+      const jy = Math.sin(now * 0.017) * 0.7 + flicker * 0.35;
+      const mul = (state.spotlightOn ? breathSpotMul : 1) * (1 + flicker * 0.012);
+      const core = 72 * mul;
+      spotlightEl.style.setProperty('--sx', (spot.x + jx).toFixed(1) + 'px');
+      spotlightEl.style.setProperty('--sy', (spot.y + jy).toFixed(1) + 'px');
+      spotlightEl.style.setProperty('--spot-core', core.toFixed(1) + 'px');
+      spotlightEl.style.setProperty('--spot-mid', (core + 36 * mul).toFixed(1) + 'px');
+      spotlightEl.style.setProperty('--spot-edge', (core + 78 * mul).toFixed(1) + 'px');
+      spotlightEl.style.setProperty('--spot-rim', (0.18 + Math.max(0, flicker) * 0.03).toFixed(3));
+    }
 
     let demoTimer = 0;
     let demoRunning = false;
@@ -3909,6 +4302,8 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       applyRevealMode('rise', false);
       applyParticleMode(0, false);
       setSpotlight(false, false);
+      setBreathSound(false, false);
+      setBreath(false, 0, false);
       if (hadCalm) showToast('CALM IS ON — motion is reduced. Press 0 to see full motion.');
       await demoWait(400);
       if (!demoRunning) return;
@@ -3925,7 +4320,10 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       if (!demoRunning) return;
       wordsInActive().filter(w => /nobody|breathed/.test(w.dataset.original || '')).forEach(w => applyWordFx(w, { underline: true }));
       showToast('UNDERLINE');
-      await demoWait(1200);
+      await demoWait(700);
+      if (!demoRunning) return;
+      setBreath(true, 0.22, true);
+      await demoWait(1600);
       if (!demoRunning) return;
       gotoLineMatching(/Mara whispered/);
       await demoWait(500);
@@ -3950,8 +4348,9 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
         showToast('TREMOR');
       }
       setSpotlight(true, false);
-      showToast('SPOTLIGHT');
-      await demoWait(1200);
+      setBreath(true, 0.92, true);
+      showToast('SPOTLIGHT + SHUDDER');
+      await demoWait(2000);
       if (!demoRunning) return;
       triggerOneShotWithIntensity('anim-shake', 'QUAKE', 1.7);
       await demoWait(900);
@@ -3975,20 +4374,37 @@ Commander Vance didn't answer right away. He leaned closer to the cracked viewpo
       if (!demoRunning) return;
       window.getSelection().removeAllRanges();
       setSpotlight(false, false);
+      setBreath(false, 0, false);
       showToast('DEMO COMPLETE');
       demoRunning = false;
     }
 
     const calmModeBtn = document.getElementById('calmModeBtn');
     const spotlightBtn = document.getElementById('spotlightBtn');
+    const breathBtn = document.getElementById('breathBtn');
     const labDemoBtn = document.getElementById('labDemoBtn');
     const labLegendClose = document.getElementById('labLegendClose');
     const cheatSpotlightBtn = document.getElementById('cheatSpotlightBtn');
+    const cheatBreathBtn = document.getElementById('cheatBreathBtn');
+    const breathSlider = document.getElementById('breathSlider');
     if (calmModeBtn) calmModeBtn.addEventListener('click', toggleCalmMode);
     if (spotlightBtn) spotlightBtn.addEventListener('click', toggleSpotlight);
+    if (breathBtn) breathBtn.addEventListener('click', () => handleBreathTap(1));
     if (cheatSpotlightBtn) cheatSpotlightBtn.addEventListener('click', toggleSpotlight);
+    if (cheatBreathBtn) cheatBreathBtn.addEventListener('click', () => handleBreathTap(1));
     if (labDemoBtn) labDemoBtn.addEventListener('click', startLabDemo);
     if (labLegendClose) labLegendClose.addEventListener('click', () => setLegendVisible(false, true));
+    if (breathSlider) {
+      breathSlider.addEventListener('input', (e) => {
+        const v = Number(e.target.value) / 100;
+        setBreath(v > 0.02, v, false, true);
+      });
+      breathSlider.addEventListener('change', () => {
+        const name = breathNameFor(state.breathIntensity, state.breathOn);
+        showToast(name === 'Off' ? 'BREATH: OFF' : ('BREATH: ' + name.toUpperCase()));
+        scheduleSave(true);
+      });
+    }
 
     const savedLab = loadPersisted();
     if (savedLab && typeof savedLab.calmMode === 'boolean') {
